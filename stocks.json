@@ -1,0 +1,14 @@
+{
+  "stocks": [
+    {"code": "sh600519", "name": "贵州茅台", "market": "A股"},
+    {"code": "hk00700", "name": "腾讯控股", "market": "港股"},
+    {"code": "gb_aapl", "name": "苹果", "market": "美股"},
+    {"code": "gb_tsla", "name": "特斯拉", "market": "美股"},
+    {"code": "sh600036", "name": "招商银行", "market": "A股"},
+    {"code": "sz000858", "name": "五粮液", "market": "A股"},
+    {"code": "hk01810", "name": "小米集团", "market": "港股"},
+    {"code": "gb_msft", "name": "微软", "market": "美股"},
+    {"code": "sh601012", "name": "隆基绿能", "market": "A股"},
+    {"code": "hk09988", "name": "阿里巴巴", "market": "港股"}
+  ]
+}

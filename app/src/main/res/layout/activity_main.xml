@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="20dp"
+    android:background="#1A1A1F">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="📈 股票跑马灯"
+        android:textColor="#FFFFFF"
+        android:textSize="24sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="悬浮窗行情显示"
+        android:textColor="#888888"
+        android:textSize="14sp"
+        android:layout_marginTop="4dp" />
+
+    <Button
+        android:id="@+id/btnStart"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:text="🚀 启动跑马灯"
+        android:textSize="16sp"
+        android:layout_marginTop="30dp"
+        android:background="#FF4444"
+        android:textColor="#FFFFFF"
+        android:gravity="center" />
+
+    <Button
+        android:id="@+id/btnStop"
+        android:layout_width="match_parent"
+        android:layout_height="50dp"
+        android:text="⏹ 关闭跑马灯"
+        android:textSize="16sp"
+        android:layout_marginTop="10dp"
+        android:background="#333333"
+        android:textColor="#888888"
+        android:gravity="center" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="使用说明：\n1. 点击「启动跑马灯」后，会请求悬浮窗权限\n2. 同意后，浮动窗口会在屏幕顶部显示\n3. 可拖拽到任意位置\n4. 点击股票查看详情\n5. 底部按钮切换 1行滚动/2行/3行"
+        android:textColor="#666666"
+        android:textSize="12sp"
+        android:layout_marginTop="30dp"
+        android:lineSpacingExtra="4dp" />
+</LinearLayout>

@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>股票跑马灯</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:transparent;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;height:100%}
+
+/* 跑马灯容器 */
+.ticker-wrap{
+  position:relative;
+  width:100%;
+  overflow:hidden;
+  background:rgba(0,0,0,0.85);
+  border-radius:8px;
+  padding:4px 0;
+  min-height:28px;
+}
+.ticker-inner{
+  display:flex;
+  white-space:nowrap;
+  animation:ticker-scroll 30s linear infinite;
+  padding:2px 0;
+}
+.ticker-inner.paused{animation-play-state:paused}
+
+@keyframes ticker-scroll{
+  0%{transform:translateX(0)}
+  100%{transform:translateX(-50%)}
+}
+
+.stock-item{
+  display:inline-flex;
+  align-items:center;
+  gap:4px;
+  padding:2px 10px;
+  font-size:13px;
+  cursor:pointer;
+  user-select:none;
+  border-right:1px solid rgba(255,255,255,0.1);
+  flex-shrink:0;
+}
+.stock-item .name{color:#ccc;font-size:12px}
+.stock-item .price{color:#fff;font-weight:600}
+.stock-item .change.up{color:#ff4444}
+.stock-item .change.down{color:#00cc66}
+.stock-item .change.flat{color:#888}
+
+/* 两行/三行模式 */
+.ticker-wrap.multi-line .ticker-inner{
+  flex-wrap:wrap;
+  animation:none;
+  white-space:normal;
+}
+.ticker-wrap.multi-line .stock-item{
+  border-right:none;
+  border-bottom:1px solid rgba(255,255,255,0.06);
+  padding:3px 8px;
+  min-width:33%;
+}
+.ticker-wrap.multi-line .stock-item .name{display:block;font-size:11px;color:#999}
+.ticker-wrap.multi-line .stock-item .price{font-size:14px}
+.ticker-wrap.multi-line .stock-item .change{font-size:12px}
+
+/* 模式切换按钮 */
+.mode-bar{
+  display:flex;
+  justify-content:center;
+  gap:4px;
+  padding:3px 0;
+  background:rgba(0,0,0,0.7);
+  border-radius:0 0 8px 8px;
+}
+.mode-btn{
+  background:transparent;
+  border:1px solid rgba(255,255,255,0.2);
+  color:#999;
+  font-size:11px;
+  padding:2px 8px;
+  border-radius:10px;
+  cursor:pointer;
+}
+.mode-btn.active{background:rgba(255,255,255,0.15);color:#fff;border-color:rgba(255,255,255,0.4)}
+
+/* 详情页 - 半屏弹出 */
+.detail-overlay{
+  position:fixed;
+  bottom:0;left:0;right:0;
+  background:rgba(20,20,25,0.95);
+  backdrop-filter:blur(10px);
+  border-radius:16px 16px 0 0;
+  padding:20px;
+  z-index:1000;
+  transform:translateY(100%);
+  transition:transform 0.3s ease;
+  max-height:60vh;
+  overflow-y:auto;
+}
+.detail-overlay.show{transform:translateY(0)}
+.detail-overlay .handle{
+  width:36px;height:4px;
+  background:rgba(255,255,255,0.3);
+  border-radius:2px;
+  margin:0 auto 12px;
+}
+.detail-overlay .dt-name{font-size:16px;color:#fff;font-weight:600}
+.detail-overlay .dt-market{font-size:11px;color:#888;margin-left:6px}
+.detail-overlay .dt-price{font-size:32px;color:#fff;font-weight:700;margin:8px 0 2px}
+.detail-overlay .dt-change{font-size:14px;margin-bottom:12px}
+.detail-overlay .dt-grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+.detail-overlay .dt-item{
+  background:rgba(255,255,255,0.05);
+  border-radius:8px;
+  padding:8px 10px;
+}
+.detail-overlay .dt-item .label{font-size:11px;color:#888}
+.detail-overlay .dt-item .value{font-size:14px;color:#fff;font-weight:500;margin-top:2px}
+.detail-overlay .dt-close{
+  display:block;
+  width:100%;
+  text-align:center;
+  padding:10px;
+  color:#888;
+  font-size:14px;
+  margin-top:8px;
+  border:none;
+  background:rgba(255,255,255,0.05);
+  border-radius:8px;
+  cursor:pointer;
+}
+
+/* 迷你走势图 */
+.sparkline{width:100%;height:40px;margin:8px 0}
+.sparkline canvas{width:100%;height:100%}
+
+/* 行情不可用 */
+.notrade{color:#666;font-size:11px;margin-left:6px}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <div class="ticker-wrap" id="tickerWrap">
+    <div class="ticker-inner" id="tickerInner"></div>
+  </div>
+  <div class="mode-bar" id="modeBar">
+    <button class="mode-btn active" data-mode="1">1行滚动</button>
+    <button class="mode-btn" data-mode="2">2行</button>
+    <button class="mode-btn" data-mode="3">3行</button>
+  </div>
+</div>
+
+<!-- 详情弹窗 -->
+<div class="detail-overlay" id="detailOverlay">
+  <div class="handle"></div>
+  <div class="dt-name" id="dtName"><span id="dtNameText"></span><span class="dt-market" id="dtMarket"></span></div>
+  <div class="dt-price" id="dtPrice"></div>
+  <div class="dt-change" id="dtChange"></div>
+  <div class="sparkline" id="sparkline"><canvas></canvas></div>
+  <div class="dt-grid">
+    <div class="dt-item"><div class="label">开盘</div><div class="value" id="dtOpen">--</div></div>
+    <div class="dt-item"><div class="label">最高</div><div class="value" id="dtHigh">--</div></div>
+    <div class="dt-item"><div class="label">最低</div><div class="value" id="dtLow">--</div></div>
+    <div class="dt-item"><div class="label">成交量</div><div class="value" id="dtVolume">--</div></div>
+  </div>
+  <button class="dt-close" onclick="closeDetail()">关闭</button>
+</div>
+
+<script>
+const API = window.location.origin + '/api/quotes';
+let quotes = [];
+let currentMode = 1;
+let pollTimer = null;
+
+function formatNum(n){if(typeof n=='number')return n.toFixed(2);return n||'--'}
+function formatVol(v){if(!v||v=='0')return'--';let n=parseFloat(v);if(n>=100000000)return (n/100000000).toFixed(2)+'亿';if(n>=10000)return (n/10000).toFixed(2)+'万';return n.toFixed(0)}
+function cls(p){if(p>0)return'up';if(p<0)return'down';return'flat'}
+function sign(p){return p>0?'+':''}
+
+function renderTicker(){
+  const wrap=document.getElementById('tickerWrap');
+  const inner=document.getElementById('tickerInner');
+  if(currentMode>1){
+    wrap.classList.add('multi-line');
+    // 多行模式：按行展示
+    let html='';
+    const cols=currentMode==2?2:3;
+    const rows=Math.ceil(quotes.length/cols);
+    for(let r=0;r<rows;r++){
+      for(let c=0;c<cols;c++){
+        const i=r*cols+c;
+        if(i>=quotes.length)break;
+        const s=quotes[i];
+        html+=`<div class="stock-item" onclick="showDetail('${s.code}')">
+          <span class="name">${s.name}</span>
+          <span class="price">${formatNum(s.price)}</span>
+          <span class="change ${cls(s.change_pct)}">${sign(s.change_pct)}${s.change_pct.toFixed(2)}%</span>
+        </div>`;
+      }
+    }
+    inner.innerHTML=html;
+  }else{
+    wrap.classList.remove('multi-line');
+    // 滚动模式：双倍拷贝实现无缝滚动
+    let html='';
+    const items=quotes.concat(quotes); // 复制一份用于无缝
+    for(const s of items){
+      html+=`<div class="stock-item" onclick="showDetail('${s.code}')">
+        <span class="name">${s.name}</span>
+        <span class="price">${formatNum(s.price)}</span>
+        <span class="change ${cls(s.change_pct)}">${sign(s.change_pct)}${s.change_pct.toFixed(2)}%</span>
+      </div>`;
+    }
+    inner.innerHTML=html;
+    // 根据item数量动态调整动画时长
+    const speed=Math.max(20,quotes.length*3);
+    inner.style.animationDuration=speed+'s';
+  }
+}
+
+function showDetail(code){
+  const s=quotes.find(q=>q.code===code);
+  if(!s)return;
+  document.getElementById('dtNameText').textContent=s.name;
+  document.getElementById('dtMarket').textContent=s.market;
+  document.getElementById('dtPrice').textContent=formatNum(s.price);
+  const chgEl=document.getElementById('dtChange');
+  chgEl.textContent=`${sign(s.change)}${formatNum(s.change)} (${sign(s.change_pct)}${s.change_pct.toFixed(2)}%)`;
+  chgEl.className='dt-change '+cls(s.change_pct);
+  document.getElementById('dtOpen').textContent=formatNum(s.open);
+  document.getElementById('dtHigh').textContent=formatNum(s.high);
+  document.getElementById('dtLow').textContent=formatNum(s.low);
+  document.getElementById('dtVolume').textContent=formatVol(s.volume);
+  // 画迷你走势
+  drawSpark(s);
+  document.getElementById('detailOverlay').classList.add('show');
+}
+
+function closeDetail(){
+  document.getElementById('detailOverlay').classList.remove('show');
+}
+
+function drawSpark(s){
+  const canvas=document.querySelector('#sparkline canvas');
+  if(!canvas)return;
+  const ctx=canvas.getContext('2d');
+  const W=canvas.parentElement.clientWidth||200;
+  const H=40;
+  canvas.width=W*2;
+  canvas.height=H*2;
+  canvas.style.width=W+'px';
+  canvas.style.height=H+'px';
+  ctx.scale(2,2);
+  ctx.clearRect(0,0,W,H);
+  // 画一条从开盘到现价的模拟走势线
+  const open=s.open||s.price*0.99;
+  const high=s.high||s.price*1.01;
+  const low=s.low||s.price*0.99;
+  const points=20;
+  const isUp=s.change>=0;
+  ctx.beginPath();
+  ctx.strokeStyle=isUp?'#ff4444':'#00cc66';
+  ctx.lineWidth=1.5;
+  for(let i=0;i<points;i++){
+    const x=i/(points-1)*W;
+    const progress=i/(points-1);
+    // 模拟日内走势（随机+趋势）
+    const mid=open+(s.price-open)*progress;
+    const noise=(Math.random()-0.5)*(high-low)*0.3;
+    const y=H-((mid+noise-low)/(high-low||1))*H*0.8-H*0.1;
+    if(i===0)ctx.moveTo(x,y);
+    else ctx.lineTo(x,y);
+  }
+  ctx.stroke();
+}
+
+function setMode(mode){
+  currentMode=mode;
+  document.querySelectorAll('.mode-btn').forEach(b=>{
+    b.classList.toggle('active',parseInt(b.dataset.mode)===mode);
+  });
+  renderTicker();
+}
+
+async function fetchData(){
+  try{
+    const resp=await fetch(API);
+    const data=await resp.json();
+    if(data.quotes&&data.quotes.length>0){
+      quotes=data.quotes;
+      renderTicker();
+    }
+  }catch(e){console.log('fetch error',e)}
+}
+
+// 点击详情外区域关闭
+document.addEventListener('click',function(e){
+  const overlay=document.getElementById('detailOverlay');
+  if(overlay.classList.contains('show')&&!overlay.contains(e.target)&&!e.target.closest('.stock-item')){
+    closeDetail();
+  }
+});
+
+// 模式切换
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>setMode(parseInt(btn.dataset.mode)));
+});
+
+// 定时轮询
+fetchData();
+pollTimer=setInterval(fetchData,5000);
+</script>
+</body>
+</html>
